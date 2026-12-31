@@ -51,6 +51,9 @@ jobs:
           name: deck-lists
           path: dist/*.streamDeckPlugin
       - if: startsWith(github.ref, 'refs/tags/')
-        run: gh release create "$GITHUB_REF_NAME" dist/*.streamDeckPlugin --generate-notes
+        # The tag may have been made by publishing a release on the website, which only needs the file then.
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.streamDeckPlugin --clobber
         env:
           GH_TOKEN: ${{ github.token }}
