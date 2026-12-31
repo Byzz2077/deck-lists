@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { contrast, dotBox, dotLabel, draw, hasDot, SIZE, tileHue, toDataUrl, wrapTitle } from "../src/shared/draw.ts";
+import { contrast, dotBox, dotLabel, draw, drawOverlay, hasDot, SIZE, tileHue, toDataUrl, wrapTitle } from "../src/shared/draw.ts";
 import { DEFAULT_DOT, readDot } from "../src/shared/settings.ts";
 
 const face = { title: "GPU thread", hue: 0, dot: DEFAULT_DOT };
@@ -53,6 +53,15 @@ test("Every entry has its own colour, which stays when others are added", () => 
 		hues.slice(0, 4),
 	);
 	assert.ok(tileHue("one too many", [...ids, "one too many"]) >= 0);
+});
+
+test("The overlay only has what must be seen on top of any picture", () => {
+	const picture = "data:image/png;base64,AAAA";
+	assert.equal(drawOverlay({ ...face, picture, count: 0, faded: true }), undefined);
+	const overlay = drawOverlay({ ...face, picture, count: 3, warning: "Captcha" })!;
+	assert.match(overlay, />3<.*<\/svg>$/);
+	assert.match(overlay, />Captcha</);
+	assert.ok(!overlay.includes(picture) && !overlay.includes(`height="${SIZE}" fill`));
 });
 
 test("Text from a list cannot break out of the picture", () => {

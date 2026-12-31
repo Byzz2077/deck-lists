@@ -39,7 +39,7 @@ print(json.dumps({"items": [{"id": "hello", "title": "Hello", "count": 1}]}))
 | Show, total     | All numbers added up, or the worst colour if there are no numbers | Opens a page that you choose, or updates the list        |
 | Update          | Whether the script is running                                     | Runs the script of one list, or of all                   |
 
-Change pictures in the settings of the plugin. A picture that is set with OpenDeck's own editor covers everything that the plugin draws, including the number.
+You can change pictures in the settings of the plugin or with OpenDeck's own editor. The dot is drawn on top of both, but only by versions of OpenDeck that support overlays. Others show pictures from their own editor without it.
 
 ## Development
 

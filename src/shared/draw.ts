@@ -165,19 +165,30 @@ function drawPicture(face: Face): string {
 	);
 }
 
+const wrap = (content: string) =>
+	`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${content}</svg>`;
+
+/** Everything that has to be seen, whatever the picture is. */
+function drawMarks(face: Face): string {
+	const strip = face.warning ?? face.note;
+	return (strip ? drawStrip(strip, face.warning != undefined, hasDot(face) ? face.dot : undefined) : "") + drawDot(face);
+}
+
 export function draw(face: Face): string {
 	const picture = drawPicture(face);
-	const strip = face.warning ?? face.note;
-	return (
-		`<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">` +
+	return wrap(
 		`<rect width="${SIZE}" height="${SIZE}" fill="#16151a"/>` +
-		(face.faded
-			? `<filter id="grey"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#grey)" opacity="0.45">${picture}</g>`
-			: picture) +
-		(strip ? drawStrip(strip, face.warning != undefined, hasDot(face) ? face.dot : undefined) : "") +
-		drawDot(face) +
-		"</svg>"
+			(face.faded
+				? `<filter id="grey"><feColorMatrix type="saturate" values="0"/></filter><g filter="url(#grey)" opacity="0.45">${picture}</g>`
+				: picture) +
+			drawMarks(face),
 	);
+}
+
+/** Only what goes on top of a picture that was chosen in OpenDeck itself. Versions that do not know about it show the picture alone. */
+export function drawOverlay(face: Face): string | undefined {
+	const marks = drawMarks(face);
+	return marks ? wrap(marks) : undefined;
 }
 
 export function toDataUrl(svg: string): string {

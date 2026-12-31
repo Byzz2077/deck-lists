@@ -4,7 +4,7 @@ import { parseArgs } from "node:util";
 
 import WebSocket from "ws";
 
-import { draw, type Face, toDataUrl, wrapTitle } from "../shared/draw.ts";
+import { draw, drawOverlay, type Face, toDataUrl, wrapTitle } from "../shared/draw.ts";
 import type { Entry } from "../shared/format.ts";
 import {
 	type ButtonSettings,
@@ -131,8 +131,11 @@ async function report(context: string): Promise<void> {
 function paint(context: string, face: Face): void {
 	const image = toDataUrl(draw(face));
 	const title = wrapTitle(face.title);
+	const marks = drawOverlay(face);
+	const overlay = marks && toDataUrl(marks);
 	const before = sent.get(context);
-	if (before?.image != image) send({ event: "setImage", context, payload: { image, target: 0 } });
+	// The overlay is also part of the image, so it never changes alone.
+	if (before?.image != image) send({ event: "setImage", context, payload: { image, overlay, target: 0 } });
 	if (before?.title != title) send({ event: "setTitle", context, payload: { title, target: 0 } });
 	sent.set(context, { image, title });
 }
