@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 
 export interface Result {
 	output: string;
@@ -15,10 +15,12 @@ const MAX_OUTPUT = 4 * 1024 * 1024;
 const running = new Set<ChildProcess>();
 
 /** Stops a script together with everything it has started. */
-function stop(child: ChildProcess): void {
+function stop(child: ChildProcess, wait = false): void {
 	if (child.pid == undefined) return;
 	if (process.platform == "win32") {
-		spawn("taskkill", ["/pid", `${child.pid}`, "/T", "/F"], { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill());
+		const args = ["/pid", `${child.pid}`, "/T", "/F"];
+		if (wait) spawnSync("taskkill", args, { windowsHide: true, stdio: "ignore", timeout: 5000 });
+		else spawn("taskkill", args, { windowsHide: true, stdio: "ignore" }).on("error", () => child.kill());
 		return;
 	}
 	try {
@@ -28,8 +30,9 @@ function stop(child: ChildProcess): void {
 	}
 }
 
+/** Stops every script before the plugin ends. Windows would otherwise end "taskkill" together with the plugin, before it is done. */
 export function stopAll(): void {
-	for (const child of running) stop(child);
+	for (const child of running) stop(child, true);
 }
 
 export function runScript(command: string, args: string[], folder: string, timeout: number): Promise<Result> {

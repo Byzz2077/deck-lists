@@ -76,7 +76,8 @@ export class FakeProject {
 	}
 
 	get runs(): string[] {
-		return readFileSync(join(this.folder, "runs.txt"), "utf8").split("\n").filter(Boolean);
+		// Python writes the line endings of the system.
+		return readFileSync(join(this.folder, "runs.txt"), "utf8").split(/\r?\n/).filter(Boolean);
 	}
 }
 

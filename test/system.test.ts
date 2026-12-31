@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, isAbsolute, join } from "node:path";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { runScript } from "../src/plugin/runner.ts";
 import { findPython, inspectSystem } from "../src/plugin/system.ts";
@@ -15,6 +17,28 @@ test("The folder of the documents is found", async () => {
 	if (windows) assert.ok(existsSync(documents), documents);
 	assert.equal(app, undefined, "OpenDeck is not running this test");
 });
+
+test(
+	"The app that has started the plugin is found, also if there is another process in between",
+	{ skip: process.platform == "darwin" },
+	() => {
+		const folder = join(realpathSync(temporary()), "Öpen Deck");
+		mkdirSync(folder);
+		// Node.js under another name takes the part of the app.
+		const app = join(folder, windows ? "opendeck.exe" : "opendeck");
+		copyFileSync(process.execPath, app);
+		const plugin = join(folder, "plugin.mjs");
+		const system = pathToFileURL(join(import.meta.dirname, "..", "src", "plugin", "system.ts")).href;
+		writeFileSync(plugin, `import { inspectSystem } from ${JSON.stringify(system)}; console.log(JSON.stringify(await inspectSystem()));`);
+		const start = (command: string, ...args: string[]) =>
+			`process.stdout.write(require("node:child_process").execFileSync(${JSON.stringify(command)}, ${JSON.stringify(args)}))`;
+		const between = start(process.execPath, "--no-warnings", plugin);
+		const output = execFileSync(app, ["-e", start(process.execPath, "-e", between)], { encoding: "utf8", timeout: 60_000 });
+		const found = JSON.parse(output).app;
+		assert.equal(basename(found), basename(app));
+		assert.equal(realpathSync(found), realpathSync(app));
+	},
+);
 
 test("The project's own Python is used if there is one", () => {
 	const folder = temporary();
