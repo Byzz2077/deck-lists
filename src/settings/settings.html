@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Deck Lists</title>
+		<link rel="stylesheet" href="settings.css" />
+	</head>
+	<body>
+		<main id="page" hidden>
+			<label class="field">
+				<span>List</span>
+				<select id="list"></select>
+			</label>
+			<div id="empty" class="field" hidden>
+				<p class="muted">Put a folder with a script called <b>deck.py</b> into <b id="folder"></b>, and it shows up here.</p>
+				<button id="open-folder" type="button">Open the folder</button>
+			</div>
+			<label class="field" id="show-field">
+				<span>Shows</span>
+				<select id="show"></select>
+			</label>
+			<label class="field" id="page-field">
+				<span>When pressed</span>
+				<select id="target"></select>
+			</label>
+
+			<section id="updates">
+				<h2>Update <span id="updates-list"></span></h2>
+				<div id="minutes" class="choices" role="radiogroup" aria-label="How often"></div>
+				<label id="custom-field" class="inline">
+					<span>Every</span>
+					<input id="custom" type="number" min="1" step="1" />
+					<span>minutes</span>
+				</label>
+				<p id="status" class="muted"></p>
+				<p id="problem" class="problem"></p>
+				<details id="log-box">
+					<summary>What the script wrote</summary>
+					<pre id="log"></pre>
+				</details>
+				<button id="update" type="button">Update now</button>
+			</section>
+
+			<section id="picture-section">
+				<h2>Picture</h2>
+				<p class="muted">Leave this empty to use the picture of the script.</p>
+				<input
+					id="address"
+					type="text"
+					placeholder="Web address or path"
+					aria-label="Web address or path of the picture"
+					spellcheck="false"
+				/>
+				<div class="row">
+					<button id="choose" type="button">Choose a file</button>
+					<button id="clear" type="button">Remove</button>
+				</div>
+				<input id="file" type="file" accept="image/*" hidden />
+				<p id="picture-problem" class="problem"></p>
+			</section>
+
+			<section id="dot-section">
+				<h2>Dot</h2>
+				<div class="choices" role="radiogroup" aria-label="Which buttons">
+					<button id="dot-all" type="button" role="radio">All buttons</button>
+					<button id="dot-own" type="button" role="radio">Only this one</button>
+				</div>
+				<div id="preview" class="preview">
+					<div class="key">
+						<div id="picture"></div>
+						<div id="title" class="title"></div>
+						<div id="handle" class="handle" role="slider" tabindex="0" aria-label="Position of the dot" aria-valuetext=""></div>
+					</div>
+					<p id="hint" class="muted">Drag the dot to where you want it.</p>
+				</div>
+				<label class="line">
+					<span>Size</span>
+					<input id="size" type="range" step="1" />
+				</label>
+				<label class="line">
+					<span>Colour</span>
+					<input id="color" type="color" />
+				</label>
+				<label class="line">
+					<span>Show the number</span>
+					<input id="number" type="checkbox" />
+				</label>
+				<button id="reset" type="button">Back to the default</button>
+			</section>
+		</main>
+		<script src="settings.js"></script>
+	</body>
+</html>
