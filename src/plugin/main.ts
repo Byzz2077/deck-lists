@@ -15,7 +15,7 @@ import {
 	type PluginSettings,
 	readDot,
 } from "../shared/settings.ts";
-import { type Button, entryFor, parseContext, readPages, SHOW, UPDATE } from "./buttons.ts";
+import { type Button, entryFor, type PageSets, parseContext, readPages, readPageSets, SHOW, UPDATE } from "./buttons.ts";
 import { listTitle, type Shown, showFace, updateFace } from "./faces.ts";
 import { Lists } from "./lists.ts";
 import { Pictures } from "./pictures.ts";
@@ -71,6 +71,8 @@ const lists = new Lists({ folder, memory: join(data, "lists.json"), minutes, cha
 const visible = new Map<string, Button>();
 /** Pages as they are saved, by device. */
 const saved = new Map<string, Map<string, Button[]>>();
+/** Pages that are connected, by device. */
+const connected = new Map<string, PageSets>();
 /** What each button shows. Pictures are large, so they are only sent again when they change. */
 const sent = new Map<string, { image: string; title: string }>();
 /** Settings pages that are open. */
@@ -85,7 +87,7 @@ function buttonsOf(device: string): Button[] {
 }
 
 const entryOf = (button: Button): Entry | undefined =>
-	entryFor(button, buttonsOf(button.device), lists.get(button.settings.list)?.entries ?? []);
+	entryFor(button, buttonsOf(button.device), lists.get(button.settings.list)?.entries ?? [], connected.get(button.device));
 
 function show(button: Button): Promise<Shown> {
 	const sources = { lists, pictures, dot: readDot(settings.dot) ?? DEFAULT_DOT };
@@ -170,6 +172,7 @@ function readSoon(device: string, delay = 300): void {
 		setTimeout(async () => {
 			const pages = await readPages(profiles, device);
 			if (pages) saved.set(device, pages);
+			connected.set(device, (await readPageSets(profiles, device)) ?? connected.get(device) ?? []);
 			void refresh();
 		}, delay),
 	);
@@ -249,7 +252,15 @@ async function start(): Promise<void> {
 	void refresh();
 	lists.tick();
 	setInterval(async () => {
-		if (await lists.scan()) void refresh();
+		let changed = await lists.scan();
+		// Nobody is told when pages are sorted.
+		for (const [device, before] of connected) {
+			const sets = await readPageSets(profiles, device);
+			if (!sets || JSON.stringify(sets) == JSON.stringify(before)) continue;
+			connected.set(device, sets);
+			changed = true;
+		}
+		if (changed) void refresh();
 		lists.tick();
 	}, 5000);
 }

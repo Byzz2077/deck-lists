@@ -4,7 +4,7 @@ A plugin for [OpenDeck](https://github.com/OpenActionAPI/OpenDeck) that shows li
 
 A small Python script finds something out, such as which forum threads have new posts, whether your servers are up or whether a build has failed. It prints the result as a list, and the plugin puts it on your deck: names, numbers, pictures, colours and links. The plugin knows nothing about forums or servers, so any script works.
 
-- **Buttons fill themselves.** An automatic button shows the next entry of the list, also across several pages. New entries appear by themselves.
+- **Buttons fill themselves.** An automatic button shows the next entry of the list, also across several pages, in the order that they have in OpenDeck. New entries appear by themselves.
 - **One run for all buttons.** The plugin runs the script once and shares the result, on a timer or only by hand. It does so on every page, not only while the buttons are visible.
 - **Problems are never hidden.** A failed check shows a warning with a reason, and the last known number stays.
 - **Everything can be changed.** Titles, pictures, and the size, colour and position of the dot, for all buttons or for a single one.

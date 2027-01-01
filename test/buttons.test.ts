@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { type Button, entryFor, parseContext, readPages, SHOW, UPDATE } from "../src/plugin/buttons.ts";
+import { type Button, entryFor, parseContext, readPages, readPageSets, SHOW, UPDATE } from "../src/plugin/buttons.ts";
 import type { ButtonSettings } from "../src/shared/settings.ts";
 
 const button = (page: string, position: number, settings: ButtonSettings = {}, device = "d", action = SHOW): Button => ({
@@ -38,6 +38,14 @@ test("They go on with the next page, and numbers in names are in order", () => {
 		"a",
 		"b",
 	]);
+});
+
+test("Connected pages are in the order that was chosen in OpenDeck", () => {
+	const buttons = [button("A", 0), button("B", 0), button("C", 0), button("D", 0), button("Work/E", 0)];
+	const order = (sets: string[][]) => buttons.map((one) => entryFor(one, buttons, entries, sets)?.id).join("");
+	assert.equal(order([]), "abcde");
+	assert.equal(order([["B", "A", "gone"]]), "bacde");
+	assert.equal(order([["C", "Work/E", "A"]]), "dabec");
 });
 
 test("Entries that a button shows by name are skipped, also if that is on another page", () => {
@@ -81,4 +89,14 @@ test("Saved pages are read, and files that are not pages are skipped", async () 
 	assert.deepEqual([...pages!.keys()], ["Forum", "Games/One"]);
 	assert.deepEqual(pages!.get("Forum"), [button("Forum", 1)]);
 	assert.equal(await readPages(folder, "unknown"), undefined);
+});
+
+test("Connected pages are read, and older versions of OpenDeck do not have any", async () => {
+	const folder = mkdtempSync(join(tmpdir(), "deck-lists-"));
+	const save = (device: string, config: unknown) => writeFileSync(join(folder, `${device}.json`), JSON.stringify(config));
+	save("new", { selected_profile: "A", page_sets: [{ name: "Forum", pages: ["A", "B"] }, { name: "damaged" }, null] });
+	save("old", { selected_profile: "A" });
+	assert.deepEqual(await readPageSets(folder, "new"), [["A", "B"]]);
+	assert.deepEqual(await readPageSets(folder, "old"), []);
+	assert.equal(await readPageSets(folder, "unknown"), undefined);
 });

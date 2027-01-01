@@ -30,16 +30,31 @@ export function parseContext(context: string): Pick<Button, "context" | "device"
 
 const collator = new Intl.Collator("en", { numeric: true });
 
-/** Left to right, top to bottom, then the next page. */
-export function readingOrder(a: Button, b: Button): number {
-	return collator.compare(a.page, b.page) || collator.compare(a.controller, b.controller) || a.position - b.position;
+/** Pages that the user has connected in OpenDeck, in their order. */
+export type PageSets = string[][];
+
+/** Left to right, top to bottom, then the next page. Pages that are not connected are in the order of their names. */
+export function readingOrder(a: Button, b: Button, sets: PageSets): number {
+	// A set is where its first page would be.
+	const place = (page: string) => {
+		const set = sets.find((pages) => pages.includes(page));
+		return { name: set?.[0] ?? page, index: set?.indexOf(page) ?? 0 };
+	};
+	const [first, second] = [place(a.page), place(b.page)];
+	return (
+		collator.compare(first.name, second.name) ||
+		first.index - second.index ||
+		collator.compare(a.page, b.page) ||
+		collator.compare(a.controller, b.controller) ||
+		a.position - b.position
+	);
 }
 
 /** While a draft of the OpenDeck assistant is tried, its pages stand in for the real ones, so neither counts for the other. */
 const isDraft = (button: Button) => button.page.startsWith("~");
 
 /** Which entry a button shows. Automatic buttons share the entries that no other button shows by name. */
-export function entryFor(button: Button, buttons: Iterable<Button>, entries: Entry[]): Entry | undefined {
+export function entryFor(button: Button, buttons: Iterable<Button>, entries: Entry[], sets: PageSets = []): Entry | undefined {
 	const { list, show, entry } = button.settings;
 	if (show == "entry") return entries.find(({ id }) => id == entry);
 	if (show == "total") return undefined;
@@ -48,7 +63,7 @@ export function entryFor(button: Button, buttons: Iterable<Button>, entries: Ent
 		(other) => other.action == SHOW && other.device == button.device && other.settings.list == list && isDraft(other) == isDraft(button),
 	);
 	const chosen = new Set(others.filter(({ settings }) => settings.show == "entry").map(({ settings }) => settings.entry));
-	const automatic = others.filter(({ settings }) => (settings.show ?? "auto") == "auto").sort(readingOrder);
+	const automatic = others.filter(({ settings }) => (settings.show ?? "auto") == "auto").sort((a, b) => readingOrder(a, b, sets));
 	const index = automatic.findIndex(({ context }) => context == button.context);
 	return index < 0 ? undefined : entries.filter(({ id }) => !chosen.has(id))[index];
 }
@@ -90,4 +105,16 @@ export async function readPages(profiles: string, device: string): Promise<Map<s
 		}
 	}
 	return pages;
+}
+
+/** Reads which pages of a device are connected. Versions of OpenDeck that do not save this connect them by their names. */
+export async function readPageSets(profiles: string, device: string): Promise<PageSets | undefined> {
+	try {
+		const { page_sets: sets } = JSON.parse(await readFile(join(profiles, `${device}.json`), "utf8"));
+		const pages = (Array.isArray(sets) ? sets : []).map((set) => set?.pages);
+		return pages.filter((ids) => Array.isArray(ids) && ids.length && ids.every((id) => typeof id == "string"));
+	} catch {
+		// It may just be written.
+		return undefined;
+	}
 }

@@ -101,6 +101,11 @@ class Host {
 		writeFileSync(join(folder, `${page}.json`), JSON.stringify({ keys: [null, ...saved] }));
 	}
 
+	connectPages(pages: string[]) {
+		const sets = pages.length ? [{ name: "Forum", pages }] : [];
+		writeFileSync(join(this.root, "config", "profiles", "d.json"), JSON.stringify({ selected_profile: "Forum", page_sets: sets }));
+	}
+
 	appear(slot: string, settings: ButtonSettings, action = SHOW) {
 		const context = `d.${slot}.0`;
 		this.shown.set(context, { image: "", title: "" });
@@ -174,6 +179,14 @@ test("Automatic buttons go on where a page that is not shown has ended", async (
 	host.appear("Forum.Keypad.0", LIST);
 	host.appear("Forum.Keypad.1", LIST);
 	await until("the first two are shown", () => host.title("Forum.Keypad.0") == "A" && host.title("Forum.Keypad.1") == "B");
+
+	// Sorting the pages in OpenDeck is noticed by itself.
+	host.savePage("Forum_Page_2", [{ position: 0, settings: LIST }]);
+	host.connectPages(["Forum_Page_2", "Forum"]);
+	await until("the page comes second", () => host.title("Forum.Keypad.0") == "B" && host.title("Forum.Keypad.1") == "C");
+	host.connectPages([]);
+	await until("the page is first again", () => host.title("Forum.Keypad.0") == "A");
+	host.savePage("Forum_Page_2", []);
 });
 
 test("Pressing an entry opens its link, tells the script and turns the button grey", async () => {
@@ -205,7 +218,7 @@ test("Settings of a list and the dot are saved, and a timer starts to run it", a
 	await until("the page has everything", () => host.state("Forum.Keypad.0"));
 	const state = host.state("Forum.Keypad.0")!;
 	assert.equal(state.folder, host.scripts);
-	assert.deepEqual(state.pages, ["Forum"]);
+	assert.deepEqual(state.pages, ["Forum", "Forum_Page_2"]);
 	assert.equal(state.canOpenPages, false);
 	assert.deepEqual(state.lists[0]!.entries, [
 		{ id: "A", title: "A" },
