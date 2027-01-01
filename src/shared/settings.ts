@@ -23,7 +23,7 @@ export interface ButtonSettings {
 	entry?: string;
 	/** Title of the entry when it was chosen, for the case that it is no longer in the list. */
 	entryTitle?: string;
-	/** The page that a total opens. Without one, it updates the list. */
+	/** ID of the page that a total opens. Without one, it updates the list. OpenDeck changes it if another page takes its place. */
 	page?: string;
 	/** A path, a web address or a data URL. */
 	picture?: string;
@@ -68,13 +68,22 @@ export interface ListStatus {
 	log?: string;
 }
 
+/** A page of OpenDeck. */
+export interface PageName {
+	/** Never changes, unlike the name. */
+	id: string;
+	/** What OpenDeck calls it. */
+	name: string;
+}
+
 /** Sent to the settings page whenever something changes. */
-export interface PageState {
+export interface SettingsState {
 	type: "state";
 	folder: string;
 	lists: ListStatus[];
 	dot: DotStyle;
-	pages: string[];
+	/** In the order that they have in OpenDeck. */
+	pages: PageName[];
 	canOpenPages: boolean;
 	/** What the button shows right now. */
 	face: Face;
@@ -83,7 +92,7 @@ export interface PageState {
 }
 
 /** Sent by the settings page. */
-export type PageMessage =
+export type SettingsMessage =
 	| { type: "ready" }
 	| { type: "minutes"; list: string; minutes: number }
 	| { type: "update"; list: string }
