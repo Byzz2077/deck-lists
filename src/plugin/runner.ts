@@ -35,17 +35,28 @@ export function stopAll(): void {
 	for (const child of running) stop(child, true);
 }
 
+const start = (command: string, args: string[], folder: string) =>
+	spawn(command, args, {
+		cwd: folder,
+		windowsHide: true,
+		// A group of its own, so that it can be stopped as a whole.
+		detached: process.platform != "win32",
+		stdio: ["ignore", "pipe", "pipe"],
+		// Python would otherwise use an old code page on Windows, and fail to print many characters.
+		env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" },
+	});
+
+/** Never fails. Whatever goes wrong is part of the result. */
 export function runScript(command: string, args: string[], folder: string, timeout: number): Promise<Result> {
 	return new Promise((resolve) => {
-		const child = spawn(command, args, {
-			cwd: folder,
-			windowsHide: true,
-			// A group of its own, so that it can be stopped as a whole.
-			detached: process.platform != "win32",
-			stdio: ["ignore", "pipe", "pipe"],
-			// Python would otherwise use an old code page on Windows, and fail to print many characters.
-			env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", PYTHONUNBUFFERED: "1" },
-		});
+		let child: ReturnType<typeof start>;
+		try {
+			child = start(command, args, folder);
+		} catch (error) {
+			// Some arguments are refused right away, such as an id with a null character in it.
+			resolve({ output: "", log: "", startError: (error as Error).message });
+			return;
+		}
 		running.add(child);
 
 		const collect = (stream: NodeJS.ReadableStream) => {

@@ -116,6 +116,26 @@ test("Presses during a run wait until it is over, and none is lost", async () =>
 	assert.equal(list().entries![0]!.count, 0);
 });
 
+test("Asking for updates while the script is told about a press leads to one check", async () => {
+	const { lists, project, clock, idle } = await setup();
+	await lists.update("forum");
+	clock.now += MINUTE;
+	const pressed = lists.press("forum", "gpu");
+	assert.deepEqual(await Promise.all([lists.update("forum"), lists.update("forum"), lists.update("forum")]), [true, true, true]);
+	assert.equal(await pressed, true);
+	await idle();
+	assert.deepEqual(project.runs, ["run", "run --pressed gpu", "run"]);
+});
+
+test("An id that cannot be handed to a script does not block the list", async () => {
+	const { lists, project, clock } = await setup();
+	await lists.update("forum");
+	assert.equal(await lists.press("forum", "a\0b"), false);
+	clock.now += MINUTE;
+	assert.equal(await lists.update("forum"), true);
+	assert.deepEqual(project.runs, ["run", "run"]);
+});
+
 test("A press that the script cannot handle is reported, and changes nothing", async () => {
 	const { lists, list, project } = await setup();
 	await lists.update("forum");
