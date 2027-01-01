@@ -43,8 +43,12 @@ export interface ListState extends Memory {
 }
 
 interface Internal extends ListState {
+	/** Whether the script does anything, which can also be something else than a check. */
 	busy: boolean;
+	/** Entries that the script still has to be told about. */
 	presses: string[];
+	/** Someone wants an update, which has to wait until the script is not busy anymore. */
+	updateWaiting: boolean;
 	finished: number;
 }
 
@@ -96,6 +100,7 @@ export class Lists {
 			running: false,
 			busy: false,
 			presses: [],
+			updateWaiting: false,
 			finished: 0,
 		};
 		this.#lists.set(name, list);
@@ -192,7 +197,7 @@ export class Lists {
 		const now = this.#options.now();
 		for (const list of this.#lists.values()) {
 			const next = this.next(list);
-			if (list.ready && !list.busy && next != undefined && next <= now) void this.#check(list, false);
+			if (list.ready && !list.busy && next != undefined && next <= now) void this.#occupy(list, () => this.#check(list, false));
 		}
 	}
 
@@ -203,10 +208,10 @@ export class Lists {
 		if (!list?.ready || list.running || this.#options.now() - list.finished < this.#options.cooldown) return false;
 		if (list.busy) {
 			// It is only being told about a press, which does not check anything.
-			list.presses.push("");
+			list.updateWaiting = true;
 			return true;
 		}
-		await this.#check(list, true);
+		await this.#occupy(list, () => this.#check(list, true));
 		return true;
 	}
 
@@ -224,10 +229,26 @@ export class Lists {
 			if (!list.presses.includes(id)) list.presses.push(id);
 			return true;
 		}
+		return this.#occupy(list, () => this.#tell(list, id));
+	}
+
+	/** Does something with a script, and then everything that had to wait for it. A script never runs twice at once. */
+	async #occupy<T>(list: Internal, work: () => Promise<T>): Promise<T> {
 		list.busy = true;
-		const worked = await this.#tell(list, id);
-		await this.#finish(list);
-		return worked;
+		try {
+			const result = await work();
+			while (list.presses.length || list.updateWaiting) {
+				const id = list.presses.shift();
+				if (id != undefined) await this.#tell(list, id);
+				else {
+					list.updateWaiting = false;
+					await this.#check(list, true);
+				}
+			}
+			return result;
+		} finally {
+			list.busy = false;
+		}
 	}
 
 	async #run(list: Internal, args: string[]): Promise<{ list: List; log: string } | Problem> {
@@ -265,7 +286,6 @@ export class Lists {
 	}
 
 	async #check(list: Internal, byHand: boolean): Promise<void> {
-		list.busy = true;
 		list.running = true;
 		list.checked = this.#options.now();
 		this.#options.changed();
@@ -298,7 +318,8 @@ export class Lists {
 		}
 		list.running = false;
 		list.finished = this.#options.now();
-		await this.#finish(list);
+		this.#save();
+		this.#options.changed();
 	}
 
 	async #tell(list: Internal, id: string): Promise<boolean> {
@@ -308,22 +329,9 @@ export class Lists {
 			return false;
 		}
 		this.#apply(list, result.list);
+		this.#save();
 		this.#options.changed();
 		return true;
-	}
-
-	/** Does what had to wait for the script. */
-	async #finish(list: Internal): Promise<void> {
-		this.#save();
-		this.#options.changed();
-		while (list.presses.length) {
-			const id = list.presses.shift()!;
-			if (id) await this.#tell(list, id);
-			else return this.#check(list, true);
-		}
-		list.busy = false;
-		this.#save();
-		this.#options.changed();
 	}
 }
 

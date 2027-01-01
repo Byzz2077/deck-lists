@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
 
 import { SHOW, UPDATE } from "../src/plugin/buttons.ts";
-import type { ButtonSettings, PageMessage, PageState, PluginSettings } from "../src/shared/settings.ts";
+import type { ButtonSettings, PluginSettings, SettingsMessage, SettingsState } from "../src/shared/settings.ts";
 import { FakeProject, isRunning, sleep, temporary, until } from "./helpers.ts";
 
 const PLUGIN = "com.byzz2077.deck-lists.sdPlugin";
@@ -101,9 +101,9 @@ class Host {
 		writeFileSync(join(folder, `${page}.json`), JSON.stringify({ keys: [null, ...saved] }));
 	}
 
-	connectPages(pages: string[]) {
+	connectPages(pages: string[], names = {}) {
 		const sets = pages.length ? [{ name: "Forum", pages }] : [];
-		writeFileSync(join(this.root, "config", "profiles", "d.json"), JSON.stringify({ selected_profile: "Forum", page_sets: sets }));
+		writeFileSync(join(this.root, "config", "profiles", "d.json"), JSON.stringify({ selected_profile: "Forum", page_sets: sets, names }));
 	}
 
 	appear(slot: string, settings: ButtonSettings, action = SHOW) {
@@ -121,14 +121,14 @@ class Host {
 		this.send({ event: "keyDown", action, context: `d.${slot}.0`, device: "d", payload: { settings: {} } });
 	}
 
-	page(slot: string, payload: PageMessage, action = SHOW) {
+	page(slot: string, payload: SettingsMessage, action = SHOW) {
 		this.send({ event: "sendToPlugin", action, context: `d.${slot}.0`, payload });
 	}
 
 	title = (slot: string) => this.shown.get(`d.${slot}.0`)?.title;
 	image = (slot: string) => this.shown.get(`d.${slot}.0`)?.image ?? "";
 	events = (event: string) => this.received.filter((message) => message.event == event);
-	state = (slot: string): PageState | undefined =>
+	state = (slot: string): SettingsState | undefined =>
 		this.received.findLast((message) => message.event == "sendToPropertyInspector" && message.context == `d.${slot}.0`)?.payload;
 }
 
@@ -218,12 +218,19 @@ test("Settings of a list and the dot are saved, and a timer starts to run it", a
 	await until("the page has everything", () => host.state("Forum.Keypad.0"));
 	const state = host.state("Forum.Keypad.0")!;
 	assert.equal(state.folder, host.scripts);
-	assert.deepEqual(state.pages, ["Forum", "Forum_Page_2"]);
+	assert.deepEqual(state.pages, [
+		{ id: "Forum", name: "Forum" },
+		{ id: "Forum_Page_2", name: "Forum Page 2" },
+	]);
 	assert.equal(state.canOpenPages, false);
 	assert.deepEqual(state.lists[0]!.entries, [
 		{ id: "A", title: "A" },
 		{ id: "B", title: "B" },
 	]);
+
+	host.connectPages(["Forum_Page_2", "Forum"], { Forum: "News" });
+	await until("the page shows the new names", () => host.state("Forum.Keypad.0")?.pages[1]?.name == "Forum, News");
+	host.connectPages([]);
 
 	host.page("Forum.Keypad.0", { type: "minutes", list: "forum", minutes: 0.01 });
 	await until("it runs by itself", () => forum.runs.length > runs);
