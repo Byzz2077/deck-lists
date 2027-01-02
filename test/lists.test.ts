@@ -18,6 +18,7 @@ async function setup(options: Partial<Options> & { every?: number } = {}) {
 			folder: join(root, "scripts"),
 			memory: join(root, "lists.json"),
 			minutes: () => clock.minutes,
+			limit: () => 2,
 			changed: () => {},
 			now: () => clock.now,
 			...options,
@@ -201,12 +202,20 @@ test("If a website blocks every entry, it is asked less often", async () => {
 });
 
 test("An endless script is stopped, together with what it has started", async () => {
-	const { lists, list, project } = await setup({ timeout: 700 });
+	const { lists, list, project } = await setup({ limit: () => 700 / MINUTE });
 	project.change({ mode: "endless" });
 	await lists.update("forum");
 	assert.equal(lists.problem(list())?.short, "Too slow");
 	const child = Number(readFileSync(join(project.folder, "child.txt"), "utf8"));
 	await until("what it has started has ended", () => !isRunning(child));
+});
+
+test("A script that is stopped is not started again a minute later", async () => {
+	const { lists, list, project, wait } = await setup({ every: 15, limit: () => 700 / MINUTE });
+	project.change({ mode: "endless" });
+	assert.equal(await wait(0), true);
+	assert.equal(lists.problem(list())?.short, "Too slow");
+	assert.equal(await wait(14), false);
 });
 
 test("Scripts that print nonsense are told what is wrong, and an exit code does not spoil a good list", async () => {
@@ -236,6 +245,18 @@ test("A missing Python and a missing script are explained", async () => {
 	assert.equal(other.lists.problem(other.list())?.short, "Missing");
 	assert.equal(other.list().entries!.length, 2, "it is still known what was in it");
 	assert.ok(root && clock);
+});
+
+test("The time until the next check is counted from the end of the last one", async () => {
+	const { lists, list, project, clock, idle, wait } = await setup({ every: 5 });
+	project.change({ delay: 0.3 });
+	lists.tick();
+	await until("it is running", () => project.runs.length == 1);
+	clock.now += 8 * MINUTE;
+	await idle();
+	assert.equal(list().checked, clock.now);
+	assert.equal(await wait(4), false);
+	assert.equal(await wait(1), true);
 });
 
 test("Folders appear and disappear by themselves", async () => {

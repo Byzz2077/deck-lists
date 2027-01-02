@@ -30,8 +30,18 @@ export interface ButtonSettings {
 	dot?: DotStyle;
 }
 
+/** How long a script may run, in minutes. */
+export const LIMIT = { min: 1, max: 120, default: 2 };
+
+export interface ListSettings {
+	/** How often it is updated, or 0 if that is only done by hand. */
+	minutes?: number;
+	/** After how many minutes its script is stopped. */
+	limit?: number;
+}
+
 export interface PluginSettings {
-	lists?: { [name: string]: { minutes?: number } };
+	lists?: { [name: string]: ListSettings };
 	dot?: DotStyle;
 }
 
@@ -40,6 +50,10 @@ function between(value: unknown, minimum: number, maximum: number, fallback: num
 }
 
 /** Settings can also be written by hand or by an assistant, so they are never used as they are. */
+export function readLimit(value: unknown): number {
+	return between(value, LIMIT.min, LIMIT.max, LIMIT.default);
+}
+
 export function readDot(value: Partial<DotStyle> | undefined): DotStyle | undefined {
 	if (typeof value != "object" || value == null) return undefined;
 	return {
@@ -57,9 +71,10 @@ export interface ListStatus {
 	/** Whether there is a script in its folder. */
 	ready: boolean;
 	minutes: number;
+	limit: number;
 	running: boolean;
 	entries: { id: string; title: string }[];
-	/** When it was last checked, in milliseconds since 1970. */
+	/** When the last check has ended, in milliseconds since 1970. */
 	checked: number;
 	/** When it is checked next, if it has a timer. */
 	next?: number;
@@ -95,6 +110,7 @@ export interface SettingsState {
 export type SettingsMessage =
 	| { type: "ready" }
 	| { type: "minutes"; list: string; minutes: number }
+	| { type: "limit"; list: string; limit: number }
 	| { type: "update"; list: string }
 	| { type: "dot"; dot: DotStyle }
 	| { type: "openFolder" };

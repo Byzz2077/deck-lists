@@ -12,12 +12,16 @@ import { findPython } from "./system.ts";
 export const SCRIPT = "deck.py";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
+/** Being told about a press is quick, as nothing is checked then. */
+const PRESS_LIMIT = 2 * MINUTE;
 
 interface Problem {
 	/** Fits on a button. */
 	short: string;
 	message: string;
 	log?: string;
+	/** It is not worth trying again right away. */
+	lasting?: boolean;
 }
 
 /** What is still known after a restart. */
@@ -26,7 +30,7 @@ interface Memory {
 	image?: string;
 	notifyPress?: boolean;
 	entries?: Entry[];
-	/** When the last check has started. */
+	/** When the last check has ended, or has started if it is still running. */
 	checked: number;
 	/** Failed checks in a row, not counting a first one that is tried again right away. */
 	failures: number;
@@ -56,10 +60,12 @@ export interface Options {
 	folder: string;
 	/** Where the memory is kept. */
 	memory: string;
+	/** How often a list is checked, or 0 if that is only done by hand. */
 	minutes: (list: string) => number;
+	/** After how many minutes a check is stopped. */
+	limit: (list: string) => number;
 	changed: () => void;
 	now?: () => number;
-	timeout?: number;
 	cooldown?: number;
 	/** Used in tests to run something else than Python. */
 	command?: (folder: string) => string;
@@ -74,7 +80,7 @@ export class Lists {
 	#saving: Promise<void> = Promise.resolve();
 
 	constructor(options: Options) {
-		this.#options = { now: Date.now, timeout: 2 * MINUTE, cooldown: 10_000, command: findPython, ...options };
+		this.#options = { now: Date.now, cooldown: 10_000, command: findPython, ...options };
 	}
 
 	get folder(): string {
@@ -251,9 +257,9 @@ export class Lists {
 		}
 	}
 
-	async #run(list: Internal, args: string[]): Promise<{ list: List; log: string } | Problem> {
+	async #run(list: Internal, args: string[], timeout: number): Promise<{ list: List; log: string } | Problem> {
 		const folder = join(this.#options.folder, list.name);
-		const result = await runScript(this.#options.command(folder), [SCRIPT, ...args], folder, this.#options.timeout);
+		const result = await runScript(this.#options.command(folder), [SCRIPT, ...args], folder, timeout);
 		const log = result.log.slice(-4000) || undefined;
 		if (result.startError) {
 			return { short: "No Python", message: `Python could not be started: ${result.startError}`, log };
@@ -261,8 +267,9 @@ export class Lists {
 		if (result.timedOut) {
 			return {
 				short: "Too slow",
-				message: `It was stopped, as it took longer than ${Math.round(this.#options.timeout / 1000)} seconds`,
+				message: `It was stopped, as it took longer than ${timeout == MINUTE ? "a minute" : `${timeout / MINUTE} minutes`}`,
 				log,
+				lasting: true,
 			};
 		}
 		try {
@@ -290,7 +297,7 @@ export class Lists {
 		list.checked = this.#options.now();
 		this.#options.changed();
 
-		const result = await this.#run(list, []);
+		const result = await this.#run(list, [], this.#options.limit(list.name) * MINUTE);
 		let problem: Problem | undefined;
 		if ("list" in result) {
 			this.#apply(list, result.list);
@@ -301,7 +308,7 @@ export class Lists {
 
 		if (problem) {
 			// Most problems are gone a minute later, so the first one is not worth a warning, unless someone is waiting for the result.
-			if (!byHand && !list.failures && !list.retrying) {
+			if (!byHand && !problem.lasting && !list.failures && !list.retrying) {
 				list.retrying = true;
 				list.problem = undefined;
 			} else {
@@ -318,12 +325,14 @@ export class Lists {
 		}
 		list.running = false;
 		list.finished = this.#options.now();
+		// The next check is counted from here, so that a slow script still pauses between two checks.
+		list.checked = list.finished;
 		this.#save();
 		this.#options.changed();
 	}
 
 	async #tell(list: Internal, id: string): Promise<boolean> {
-		const result = await this.#run(list, ["--pressed", id]);
+		const result = await this.#run(list, ["--pressed", id], PRESS_LIMIT);
 		if (!("list" in result)) {
 			console.error(`The script of "${list.name}" could not be told about "${id}": ${result.message}\n${result.log ?? ""}`);
 			return false;
