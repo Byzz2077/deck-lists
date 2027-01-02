@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { contrast, dotBox, dotLabel, draw, drawOverlay, hasDot, SIZE, tileHue, toDataUrl, wrapTitle } from "../src/shared/draw.ts";
-import { DEFAULT_DOT, readDot } from "../src/shared/settings.ts";
+import { DEFAULT_DOT, readDot, readLimit } from "../src/shared/settings.ts";
 
 const face = { title: "GPU thread", hue: 0, dot: DEFAULT_DOT };
 
@@ -75,4 +75,8 @@ test("Text from a list cannot break out of the picture", () => {
 test("Settings of the dot that make no sense are corrected", () => {
 	assert.equal(readDot(undefined), undefined);
 	assert.deepEqual(readDot({ x: 5, y: NaN, size: 1, color: "url(x)", number: undefined }), { ...DEFAULT_DOT, x: 1, size: 20 });
+});
+
+test("The time after which a script is stopped stays within its limits", () => {
+	assert.deepEqual([undefined, "5", 0, 20, 1e9].map(readLimit), [2, 2, 1, 20, 120]);
 });

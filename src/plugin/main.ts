@@ -38,6 +38,7 @@ const lists = new Lists({
 	folder: process.env.DECK_SCRIPTS || join(system.documents, "Deck Scripts"),
 	memory: join(data, "lists.json"),
 	minutes: (list) => preferences.minutes(list),
+	limit: (list) => preferences.limit(list),
 	changed: () => void refresh(),
 });
 const services = { connection, lists, pictures, preferences, profiles };
@@ -105,6 +106,10 @@ async function handleSettingsPage(context: string, message: SettingsMessage): Pr
 			preferences.setMinutes(message.list, message.minutes);
 			void refresh();
 			lists.tick();
+			break;
+		case "limit":
+			preferences.setLimit(message.list, message.limit);
+			void refresh();
 			break;
 		case "update":
 			await lists.update(message.list);

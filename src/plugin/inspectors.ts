@@ -56,6 +56,7 @@ export class Inspectors {
 				title: listTitle(list),
 				ready: list.ready,
 				minutes: preferences.minutes(list.name),
+				limit: preferences.limit(list.name),
 				running: list.running,
 				entries: (list.entries ?? []).map(({ id, title }) => ({ id, title })),
 				checked: list.checked,

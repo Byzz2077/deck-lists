@@ -64,5 +64,12 @@ The script decides what that means, for example that everything in a thread has 
 ## When something fails
 
 - An entry with an `error` shows a warning. If a website asks whether you are human, or takes too long, that is the place to say so.
-- If the script crashes, prints something else or takes longer than two minutes, all buttons of the list show a warning. The last known numbers stay. The settings of the button show what the script has written to the error output.
+- If the script crashes, prints something else or takes too long, all buttons of the list show a warning. The last known numbers stay. The settings of the button show what the script has written to the error output.
+- A script is stopped after two minutes, which can be changed for each list in the settings of its buttons. Being told about a press always has to be done within two minutes.
 - The exit code does not matter as long as the list was printed.
+
+## Scripts that take long
+
+A script that checks many pages should wait a moment between them, as websites answer with error 429 if they are asked too often. Raise the time after which it is stopped to fit that. The time until the next update is counted from the end of the last one, so a slow script never starts again right away.
+
+While a script is running, it is not told about presses. That happens once it is done, so an entry that was pressed can stay unchanged until then.

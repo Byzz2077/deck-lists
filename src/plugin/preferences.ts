@@ -1,4 +1,4 @@
-import { DEFAULT_DOT, type DotStyle, type PluginSettings, readDot } from "../shared/settings.ts";
+import { DEFAULT_DOT, type DotStyle, type ListSettings, type PluginSettings, readDot, readLimit } from "../shared/settings.ts";
 
 /** Settings that belong to the whole plugin. OpenDeck keeps them. */
 export class Preferences {
@@ -21,7 +21,16 @@ export class Preferences {
 	}
 
 	setMinutes(list: string, minutes: number): void {
-		this.#change({ lists: { ...this.#settings.lists, [list]: { minutes: Math.max(0, Number(minutes) || 0) } } });
+		this.#changeList(list, { minutes: Math.max(0, Number(minutes) || 0) });
+	}
+
+	/** After how many minutes the script of a list is stopped. */
+	limit(list: string): number {
+		return readLimit(this.#settings.lists?.[list]?.limit);
+	}
+
+	setLimit(list: string, limit: number): void {
+		this.#changeList(list, { limit: readLimit(limit) });
 	}
 
 	get dot(): DotStyle {
@@ -30,6 +39,11 @@ export class Preferences {
 
 	set dot(dot: DotStyle) {
 		this.#change({ dot: readDot(dot) });
+	}
+
+	#changeList(list: string, values: ListSettings): void {
+		const { lists } = this.#settings;
+		this.#change({ lists: { ...lists, [list]: { ...lists?.[list], ...values } } });
 	}
 
 	#change(values: PluginSettings): void {

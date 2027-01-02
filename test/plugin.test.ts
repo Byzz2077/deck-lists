@@ -237,6 +237,10 @@ test("Settings of a list and the dot are saved, and a timer starts to run it", a
 	host.page("Forum.Keypad.0", { type: "minutes", list: "forum", minutes: 30 });
 	await until("the time is saved", () => host.settings.lists?.forum?.minutes == 30);
 
+	host.page("Forum.Keypad.0", { type: "limit", list: "forum", limit: 20 });
+	await until("the limit is saved", () => host.state("Forum.Keypad.0")?.lists[0]?.limit == 20);
+	assert.deepEqual(host.settings.lists?.forum, { minutes: 30, limit: 20 });
+
 	const dot = { x: 0.2, y: 0.8, size: 60, color: "#0000ff", number: true };
 	host.page("Forum.Keypad.0", { type: "dot", dot });
 	await until("the new dot is drawn", () => host.image("Forum.Keypad.1").includes('fill="#0000ff"'));

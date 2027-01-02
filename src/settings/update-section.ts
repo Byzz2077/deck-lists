@@ -1,6 +1,6 @@
 /** When a list is updated, and how that went the last time. */
 
-import type { ListStatus, SettingsMessage } from "../shared/settings.ts";
+import { LIMIT, type ListStatus, type SettingsMessage } from "../shared/settings.ts";
 import { button, element, input, setText } from "./dom.ts";
 
 const PRESETS = [0, 5, 15, 30, 60];
@@ -33,6 +33,13 @@ export class UpdateSection {
 			if (!(minutes > 0)) return;
 			this.#isTyping = !PRESETS.includes(minutes);
 			this.#setMinutes(minutes);
+		});
+		input("limit").min = `${LIMIT.min}`;
+		input("limit").max = `${LIMIT.max}`;
+		input("limit").addEventListener("change", () => {
+			const limit = Math.min(LIMIT.max, Math.max(LIMIT.min, Number(input("limit").value) || LIMIT.default));
+			input("limit").value = `${limit}`;
+			if (this.#list) this.#send({ type: "limit", list: this.#list.name, limit });
 		});
 		button("update").addEventListener("click", () => this.#list && send({ type: "update", list: this.#list.name }));
 	}
@@ -70,6 +77,8 @@ export class UpdateSection {
 		}
 		element("custom-field").hidden = !isOther;
 		if (document.activeElement != input("custom")) input("custom").value = list.minutes ? `${list.minutes}` : "";
+
+		if (document.activeElement != input("limit")) input("limit").value = `${list.limit}`;
 
 		setText("status", describe(list));
 		setText("problem", list.problem ?? "");
